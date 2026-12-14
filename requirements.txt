@@ -1,0 +1,5 @@
+# Python 3.12 recommended. Tested with:
+#   mlx-audio @ git+https://github.com/Blaizzy/mlx-audio.git@41fef3e98702bf59c75f2994a6227afdffefa62d
+#   mlx, numpy (pulled in by mlx-audio)
+# See README "Install" for the pinned git install command.
+numpy

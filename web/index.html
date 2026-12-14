@@ -1,0 +1,407 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chunk Reflex · Local Demo</title><style>
+body{font-family:-apple-system,sans-serif;max-width:880px;margin:14px auto 80px;padding:0 16px;line-height:1.6;color:#222}
+section{border:1px solid #ddd;border-radius:10px;padding:12px 16px;margin:12px 0}
+button{padding:8px 13px;font-size:14px;margin:4px 6px 4px 0;border-radius:8px;border:1px solid #888;background:#fff;cursor:pointer}
+button.rec{background:#d33;color:#fff;border-color:#d33} button.primary{background:#0a7a4b;color:#fff;border-color:#0a7a4b}
+button:disabled{opacity:.45;cursor:default}
+.big{font-size:17px;font-weight:600}.muted{color:#666;font-size:13px}.ok{color:#087a4b;font-weight:600}.err{color:#b00;font-weight:600}
+.warn{color:#a55a00;font-weight:600}
+.card{border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px;margin:8px 0;background:#fafafa}
+.quote{background:#eef6ff;border-left:3px solid #4a90d9;padding:6px 10px;margin:6px 0;border-radius:4px}
+.unit{border:2px solid #0a7a4b;border-radius:10px;padding:12px 14px;margin:14px 0}
+.ex{border-top:1px dashed #ccc;padding:8px 0}
+.fb{background:#f0faf4;border:1px solid #bfe3d0;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:13px}
+.fb.miss{background:#fff8ec;border-color:#f0d6a8}
+.reinf{border:1px dashed #e0a;border-radius:8px;padding:8px 10px;margin-top:6px;background:#fff7fd}
+textarea{width:100%;font-size:14px;padding:6px;border-radius:6px;border:1px solid #bbb;font-family:inherit}
+audio{height:28px;vertical-align:middle}
+table{border-collapse:collapse;width:100%;font-size:13px} td,th{border:1px solid #ddd;padding:6px;vertical-align:top}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:#e8e8e8;margin-right:4px}
+.tag.unit-tag{background:#dff3e8;color:#087a4b}
+#llmbar{padding:6px 10px;border-radius:8px;background:#f3f3f3;margin-bottom:8px;font-size:13px}
+</style></head><body>
+<h2>Chunk Reflex · 本地演示与训练</h2>
+<div id="llmbar">LLM 服务检查中…</div>
+<p class="muted">本页预载 <b>DEMO 演示数据</b>（原创合成语音，非真人录音；诊断由本地 Qwen4 对演示文本实际生成）。顺序：<b>U2 → U3 → U1</b>，每套 9 次练习。你的新录音只保存在本机 <code>data/recordings/</code>。</p>
+
+<section id="secAnswers">
+<h3>0. 演示作答（DEMO：原创合成语音，非真人录音；可确认 / 修正转写）</h3>
+<div id="answers"></div>
+</section>
+
+<section id="secUnits">
+<h3>1. 教学与强化训练（演示单元：U2 → U3 → U1，每套 9 次练习）</h3>
+<div class="muted">专项练习目标是“目标结构是否出现”（确定性规则，不调用 LLM）：<b>命中 ≠ 语义正确</b>；未命中只提示可能是其他自然表达，**不判错**。独立迁移仍走真实 LLM 诊断并接受替代表达。</div>
+<div id="units"></div>
+</section>
+
+<section id="secCompare">
+<h3>2. 演示初测 vs 你的独立复测 对照</h3>
+<div id="compare" class="muted">完成某套单元的独立迁移复测并诊断后，这里会显示对照。</div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const LEGACY_KEYS=['imitation','extraction_1','variant_1','variant_2','independent_transfer'];
+const LEGACY_IDX={'0':'imitation','1':'extraction_1','2':'variant_1','3':'variant_2','4':'independent_transfer'};
+let SESS=null, STATE=loadState();
+let ac,stream,recHandle=null, diagInFlight=false;
+
+function loadState(){
+  let st; try{ st=JSON.parse(localStorage.getItem('nl002_demo_state_v1')||'{}'); }catch(e){ st={}; }
+  st.confirmations=st.confirmations||{}; st.ex=st.ex||{}; st.retests=st.retests||{};
+  // migrate legacy indexed exercise keys `${uid}_${idx}` -> `${uid}_${newkey}`
+  const exNew={};
+  for(const [k,v] of Object.entries(st.ex)){
+    const m=k.match(/^(U\d-[A-Za-z0-9-]+)_(\d)$/); // U2-..., U3-..., U1-... (ids contain dashes and letters)
+    if(m && LEGACY_IDX[m[2]]){ exNew[`${m[1]}_${LEGACY_IDX[m[2]]}`]=v; }
+    else exNew[k]=v;
+  }
+  st.ex=exNew;
+  return st;
+}
+function saveState(){localStorage.setItem('nl002_demo_state_v1',JSON.stringify(STATE));}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function unitById(id){return SESS.units.find(u=>u.id===id);}
+function ansByUnit(id){return SESS.answers.find(a=>a.unit===id);}
+function checkRule(rule,text){
+  if(!rule||!text) return {hit:false,primary:null,extension:false};
+  let mp=null,me=null;
+  try{ mp=text.match(new RegExp(rule.primary_regex,'i')); }catch(e){}
+  try{ me=text.match(new RegExp(rule.extension_regex,'i')); }catch(e){}
+  const hit = rule.require_both ? (!!mp && !!me) : !!mp;
+  return {hit, primary: mp?mp[0]:null, extension:!!me, extText: me?me[0]:null};
+}
+function unitHistory(uid){ return Object.entries(STATE.ex).filter(([k])=>k.startsWith(uid+'_')).map(([k,v])=>({key:k.slice(uid.length+1), ...v})); }
+function unitSummary(uid){
+  const h=unitHistory(uid);
+  const cnt=h.length; const hits=h.filter(x=>x.hit).length;
+  return {cnt,hits,seq:h.map(x=>x.hit?'✓':'✗').join(''),lastHit:h.length?h[h.length-1].hit:null};
+}
+
+async function ensureMic(){
+  if(stream) return;
+  stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+  ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') await ac.resume();
+}
+function encodeWav(float32, sr=16000){
+  const ratio=ac.sampleRate/sr; const n=Math.floor(float32.length/ratio); const out=new Int16Array(n);
+  for(let i=0;i<n;i++){let s=0,c=0;for(let j=Math.floor(i*ratio);j<Math.min(float32.length,Math.floor((i+1)*ratio));j++){s+=float32[j];c++;}let v=Math.max(-1,Math.min(1,s/c));out[i]=v<0?v*0x8000:v*0x7FFF;}
+  const buf=new ArrayBuffer(44+n*2), dv=new DataView(buf), w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);new Int16Array(buf,44).set(out);
+  return new Blob([buf],{type:'audio/wav'});
+}
+function startRecording(softSec,maxSec,onTick){
+  let resolveDone, rejectDone; const promise=new Promise((res,rej)=>{resolveDone=res;rejectDone=rej;});
+  let started=false, stopped=false, chunks=[], timer=null, src=null, proc=null, t0=0;
+  const doStop=()=>{ if(!started||stopped) return; stopped=true; clearInterval(timer); try{proc.disconnect();src.disconnect();}catch(e){}
+    const total=chunks.reduce((a,c)=>a+c.length,0), all=new Float32Array(total); let o=0; for(const c of chunks){all.set(c,o);o+=c.length;} resolveDone({all, elapsed:(Date.now()-t0)/1000}); };
+  (async()=>{ try{ await ensureMic(); src=ac.createMediaStreamSource(stream); proc=ac.createScriptProcessor(4096,1,1);
+      proc.onaudioprocess=e=>{ if(!stopped) chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+      src.connect(proc); proc.connect(ac.destination); started=true; t0=Date.now();
+      timer=setInterval(()=>{ if(stopped) return; const el=(Date.now()-t0)/1000; if(onTick) onTick(el); if(el>=maxSec) doStop(); },100);
+    }catch(e){ rejectDone(e); } })();
+  return {promise, stop:()=>{ if(started) doStop(); }};
+}
+async function saveAudio(name, blob){ const r=await fetch('/save?name='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':'audio/wav'},body:blob}); if(!r.ok) throw new Error('save HTTP '+r.status); return r.json(); }
+async function asr(file){ const r=await fetch('/api/asr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file,lang:'en'})}); return r.json(); }
+async function diagnose(task,transcript,metrics){
+  const r=await fetch('/api/diagnose',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task,transcript,metrics,self_report:''})});
+  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||('HTTP '+r.status));
+  if(!d.ok||!d.parsed){ throw new Error(d.parse_error||d.error||'返回无法解析'+(d.truncated?'（输出被截断）':'')); }
+  return d;
+}
+function upText(up){ if(!up) return 'No Upgrade'; return up.replacement||up.target_output||up.target_chunk||up.target||up.focus||''; }
+
+// ---------- generic record button wiring ----------
+function wireRecorder(btnId, stopId, stId, saveName, onASR){
+  const btn=$(btnId), stop=$(stopId), st=$(stId);
+  btn.onclick=async()=>{
+    if(btn.disabled) return;
+    btn.disabled=true; stop.disabled=false; st.className='muted'; st.textContent='录音中… 0.0s（10s 软目标，说完可点停止）';
+    const promptAt=Date.now();
+    try{
+      const h=startRecording(10,20,el=>{ st.textContent = el<10 ? `录音中… ${el.toFixed(1)}s（10s 软目标）` : `录音中… ${el.toFixed(1)}s — 已过10s软目标，请点停止（最长20s）`; });
+      recHandle=h; const {all,elapsed}=await h.promise; stop.disabled=true;
+      st.textContent='保存录音…'; const res=await saveAudio(saveName, encodeWav(all));
+      st.className='ok'; st.textContent=`✓ 录音已保存：${res.saved}（${elapsed.toFixed(1)}s）· ASR 转写中…`;
+      const a=await asr(res.saved); if(!a.ok) throw new Error(a.error||'ASR失败');
+      const reaction_ms=Math.round((Date.now()-promptAt-elapsed*1000)+((a.audio.speech_onset_sec||0)*1000));
+      st.textContent=`✓ 已保存 ${res.saved} · ✓ 转写完成（${a.infer_sec}s）`;
+      await onASR(a,res,elapsed,reaction_ms);
+      btn.textContent='重录'; btn.disabled=false;
+    }catch(e){ st.className='err'; st.textContent='失败：'+e.message; btn.disabled=false; stop.disabled=true; }
+  };
+  stop.onclick=()=>{ if(recHandle) recHandle.stop(); };
+}
+
+// ---------- init ----------
+async function init(){
+  try{ const h=await (await fetch('/api/llm_health')).json();
+    $('llmbar').innerHTML = h.ok ? 'LLM 服务：已就绪（真实 Qwen4）· 旧诊断已缓存，不会重复调用' : '<span class="err">LLM 服务：未启动 —— 复测诊断会失败（不会伪造结果）</span>';
+  }catch(e){ $('llmbar').textContent='LLM 服务状态未知：'+e.message; }
+  SESS=await (await fetch('/demo/demo_session.json')).json();
+  // normalize legacy exercise records: recompute rule hit from stored transcript
+  for(const [k,v] of Object.entries(STATE.ex)){
+    const uid=SESS.unit_order.find(x=>k.startsWith(x+'_'));
+    if(uid){ const rule=unitById(uid).rule; const txt=v.text||v.transcript||''; v.hit=checkRule(rule,txt).hit; }
+  }
+  saveState();
+  // recover orphaned real retest recordings saved on server (e.g. after a diagnosis failure/reload)
+  try{
+    const list=await (await fetch('/api/list')).json();
+    for(const uid of SESS.unit_order){
+      if(STATE.retests[uid] && STATE.retests[uid].file) continue;
+      const hit=(list.items||[]).filter(it=>it.name===uid+'_independent_transfer'||it.name===uid+'_4').pop();
+      if(hit){
+        const a=await asr(hit.file);
+        if(a.ok){
+          STATE.retests[uid]={file:hit.file, transcript:a.text||'', text:a.text||'', metrics:a.audio, reaction_ms:null, diag:null, recovered:true};
+          saveState();
+        }
+      }
+    }
+  }catch(e){}
+  renderAnswers(); renderUnits(); renderCompare();
+}
+
+function renderAnswers(){
+  const w=$('answers'); w.innerHTML='';
+  SESS.answers.forEach(a=>{
+    const conf=STATE.confirmations[a.id]||{text:a.transcript,status:''};
+    const d=document.createElement('div'); d.className='card';
+    const badge=a.unit?`<span class="tag unit-tag">${a.unit}</span>`:'';
+    d.innerHTML=`<div class="big">${esc(a.task)} ${badge}</div>
+      <audio controls src="${a.audio}"></audio>
+      <div class="muted">演示音频：${esc(a.audio)} ｜ 时长 ${a.metrics.dur}s ｜ 有效语音 ${a.metrics.active_speech_sec}s ｜ 停顿≥0.3s ${a.metrics.pause_count} 次 ｜ 首语音 ${a.metrics.speech_onset_sec}s ｜ 反应时 N/A（旧入口未测）</div>
+      <div style="margin-top:6px"><label class="muted">ASR 转写（可修改）：</label>
+      <textarea id="ta_${a.id}" rows="2">${esc(conf.text)}</textarea>
+      <button id="ok_${a.id}">确认转写</button><button id="edit_${a.id}">保存修正</button>
+      <span id="cs_${a.id}" class="${conf.status?'ok':'muted'}">${conf.status==='confirmed'?'✓ 已确认':(conf.status==='corrected'?'✓ 已修正':'未确认')}</span></div>`;
+    w.appendChild(d);
+    const persist=async(status)=>{
+      const text=$('ta_'+a.id).value.trim();
+      STATE.confirmations[a.id]={text,status}; saveState();
+      try{ await fetch('/api/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:a.id,text,status})}); }catch(e){}
+      const s=$('cs_'+a.id); s.className='ok'; s.textContent=status==='confirmed'?'✓ 已确认（本地+服务已保存）':'✓ 修正已保存（本地+服务）';
+    };
+    $('ok_'+a.id).onclick=()=>persist('confirmed');
+    $('edit_'+a.id).onclick=()=>persist('corrected');
+  });
+}
+
+function fbHtml(res, rule, extra){
+  const hit=res.hit;
+  return `<div class="fb ${hit?'':'miss'}">
+    ${hit?'<b class="ok">✓ 目标结构命中</b>':'<b class="warn">— 目标结构未命中</b>（可能是用了自然替代表达，<b>不判错</b>）'}
+    ${res.primary?`（匹配：<code>${esc(res.primary)}</code>）`:''}
+    ${rule&&rule.extension_regex?` · 拓展结构：${res.extension?`✓ <code>${esc(res.extText)}</code>`:'未出现'}`:''}
+    <div class="muted">${esc(rule&&rule.display?rule.display:'')} · 结构命中 ≠ 语义正确（语义由独立迁移的 LLM 诊断评估）</div>${extra||''}</div>`;
+}
+
+function renderUnits(){
+  const w=$('units'); w.innerHTML='';
+  SESS.unit_order.forEach((uid,ui)=>{
+    const u=unitById(uid); const ans=ansByUnit(uid);
+    const unitEl=document.createElement('div'); unitEl.className='unit';
+    const issues=(ans.diagnosis.chunkiness&&ans.diagnosis.chunkiness.issues)||[];
+    const trueIssues=issues.filter(i=>i.kind==='true_issue');
+    const issueHtml = trueIssues.length? trueIssues.map(i=>`<div>⚠ <b>${esc(i.label)}</b>：原文 <code>${esc(i.quote)}</code> — ${esc(i.note)}</div>`).join('')
+      : issues.map(i=>`<div>${esc(i.kind)} <b>${esc(i.label)}</b>：<code>${esc(i.quote)}</code> — ${esc(i.note)}</div>`).join('');
+    const up=ans.diagnosis.one_upgrade;
+    const preRule=checkRule(u.rule, ans.transcript);
+    const sum=unitSummary(uid);
+    unitEl.innerHTML=`
+      <div class="big">${ui+1}. ${u.id} <span class="tag unit-tag">${u.derived_from.recording}</span></div>
+      <div class="quote"><div class="muted">演示作答（合成语音；初测诊断 Goal=${esc(ans.diagnosis.goal.status)} ｜ 初测目标结构：${preRule.hit?'✓ 命中':'— 未命中'}）：</div>
+        <b>"${esc(ans.transcript)}"</b><div style="margin-top:4px"><audio controls src="${ans.audio}"></audio></div></div>
+      <div style="margin-top:6px"><b>具体问题与原文证据：</b>${issueHtml}</div>
+      <div><b>推荐语块：</b><span class="big">${esc(u.chunk)}</span> ｜ <b>ONE Upgrade：</b>${esc(up?up.replacement:'No Upgrade')}</div>
+      <div><b>自然表达示范：</b><span class="big">${esc(u.demo_text)}</span><audio controls src="${u.demo_audio}"></audio></div>
+      <div class="muted"><b>中英差异/语用解释：</b>${esc(u.pragmatic_note)}</div>
+      ${ans.review_note?`<div class="warn">复核注：${esc(ans.review_note)}</div>`:''}
+      <div class="muted" style="margin-top:4px">演示诊断（由本地 Qwen4 对演示文本实际生成）：${esc(ans.diagnosis.feedback_zh||'')}</div>
+      <div class="muted" id="sum_${uid}" style="margin-top:6px"><b>本单元练习记录：</b>${sum.cnt} 次 · 目标结构命中 ${sum.hits} 次 · 序列 ${sum.seq||'—'}</div>
+      <div style="margin-top:8px;font-weight:600">专项练习（9 题）</div>`;
+    w.appendChild(unitEl);
+
+    u.exercises.forEach((ex,idx)=>{
+      const ekey=ex.key||String(idx);
+      const sid=`${uid}_${ekey}`;
+      const isTransfer=ex.type==='independent_transfer';
+      const exEl=document.createElement('div'); exEl.className='ex'; exEl.id='exdiv_'+sid;
+      let refHtml='';
+      if(ex.show_answer&&ex.target) refHtml=`<div class="muted">目标句：<b>${esc(ex.target)}</b> ${u.demo_audio?`<audio controls src="${u.demo_audio}"></audio>`:''}</div>`;
+      exEl.innerHTML=`<div><span class="tag">${idx+1}/${u.exercises.length} ${esc(ex.type)}</span> <b>${esc(ex.prompt)}</b></div>${refHtml}
+        <button class="rec" id="rb_${sid}">${isTransfer?'开始独立复测录音':'开始录音（软10s/最长20s）'}</button>
+        <button id="rs_${sid}" disabled>停止并保存</button>
+        <button id="rr_${sid}" disabled>看参考</button>
+        <span id="st_${sid}" class="muted">未开始</span>
+        <div id="out_${sid}" class="muted"></div>`;
+      unitEl.appendChild(exEl);
+    });
+
+    // wire exercises
+    u.exercises.forEach((ex,idx)=>{
+      const ekey=ex.key||String(idx); const sid=`${uid}_${ekey}`;
+      const isTransfer=ex.type==='independent_transfer';
+      const out=$('out_'+sid), st=$('st_'+sid);
+      const saved=STATE.ex[sid];
+      if(saved&&saved.transcript){
+        st.className='ok'; st.textContent='上次已保存：'+(saved.file||'');
+        const rr=checkRule(u.rule, saved.text||saved.transcript);
+        out.innerHTML=`ASR：<b>${esc(saved.text||saved.transcript)}</b> <audio controls src="/saved/${esc(saved.file)}"></audio>
+          ${fbHtml(rr, u.rule, `<div>开口 ${saved.metrics?(saved.metrics.speech_onset_sec??'N/A'):'N/A'}s ｜ 时长 ${saved.metrics?saved.metrics.dur:'N/A'}s ｜ 反应时 ${saved.reaction_ms!=null?saved.reaction_ms+'ms':'N/A'}</div>`)}`;
+        if(ex.reference){ const rrbtn=$('rr_'+sid); rrbtn.disabled=false; rrbtn.onclick=()=>{ rrbtn.disabled=true; out.innerHTML+=`<div class="muted">参考：<b>${esc(ex.reference)}</b></div>`; }; }
+      }
+      if(!isTransfer){
+        wireRecorder('rb_'+sid,'rs_'+sid,'st_'+sid, sid, async (a,res,elapsed,reaction_ms)=>{
+          const text=a.text||'';
+          const r=checkRule(u.rule, text);
+          STATE.ex[sid]={file:res.saved, transcript:text, text:text, metrics:a.audio, elapsed:Math.round(elapsed*10)/10, reaction_ms, hit:r.hit};
+          saveState();
+          out.innerHTML=`ASR：<b>${esc(text)}</b> <audio controls src="/saved/${esc(res.saved)}"></audio>
+            <button id="fix_${sid}">修正转写</button>
+            ${fbHtml(r, u.rule, `<div>开口 ${a.audio.speech_onset_sec??'N/A'}s（录音起→首个语音）｜ 作答时长 ${a.audio.dur}s ｜ 反应时 ${reaction_ms}ms ｜ 有效语音 ${a.audio.active_speech_sec}s ｜ 停顿≥0.3s ${a.audio.pause_count}次</div>`)}`;
+          $('fix_'+sid).onclick=()=>{
+            const cur=STATE.ex[sid].text||STATE.ex[sid].transcript;
+            const nv=prompt('修正 ASR 转写（仅改识别错误）：',cur);
+            if(nv!=null && nv.trim()){
+              const r2=checkRule(u.rule,nv.trim());
+              STATE.ex[sid].text=nv.trim(); STATE.ex[sid].corrected=true; STATE.ex[sid].hit=r2.hit; saveState();
+              out.innerHTML=`ASR（已修正）：<b>${esc(nv.trim())}</b> <audio controls src="/saved/${esc(STATE.ex[sid].file)}"></audio>${fbHtml(r2,u.rule,`<div>开口 ${STATE.ex[sid].metrics.speech_onset_sec??'N/A'}s ｜ 时长 ${STATE.ex[sid].metrics.dur}s ｜ 反应时 ${STATE.ex[sid].reaction_ms}ms</div>`)}`;
+              renderUnitSummary(uid);
+            }
+          };
+          // suggestion + adaptive reinforcement
+          const sum=unitSummary(uid);
+          const consec=unitHistory(uid).slice(-2).every(x=>x.hit);
+          const suggestion = !r.hit ? '建议：先听一遍上方示范音频，再重录本题（已追加一道强化练习）' : (consec ? '连续 2 次目标结构命中 → 可推进到下一题' : '命中不错，继续下一题');
+          const fb=out.querySelector('.fb'); if(fb){ const sug=document.createElement('div'); sug.className='muted'; sug.innerHTML='下一步：'+esc(suggestion); fb.appendChild(sug); }
+          renderUnitSummary(uid);
+          if(!r.hit) addReinforcement(unitEl, u, ex, uid, ekey);
+          if(ex.reference){ const rrbtn=$('rr_'+sid); rrbtn.disabled=false; rrbtn.onclick=()=>{ rrbtn.disabled=true; out.innerHTML+=`<div class="muted">参考：<b>${esc(ex.reference)}</b></div>`; }; }
+          renderCompare();
+        });
+        if(ex.reference){ const rrbtn=$('rr_'+sid); rrbtn.disabled=false; rrbtn.onclick=()=>{ rrbtn.disabled=true; out.innerHTML+=`<div class="muted">参考：<b>${esc(ex.reference)}</b></div>`; }; }
+      } else {
+        // independent transfer: record -> ASR -> save pending -> LLM diagnosis with retry
+        wireRecorder('rb_'+sid,'rs_'+sid,'st_'+sid, sid, async (a,res,elapsed,reaction_ms)=>{
+          const text=a.text||'';
+          if(!STATE.retests[uid]) STATE.retests[uid]={};
+          STATE.retests[uid]={file:res.saved, transcript:text, text:text, metrics:a.audio, reaction_ms, diag:null};
+          saveState();
+          out.innerHTML=`ASR：<b>${esc(text)}</b> <audio controls src="/saved/${esc(res.saved)}"></audio><div>开口 ${a.audio.speech_onset_sec??'N/A'}s ｜ 时长 ${a.audio.dur}s ｜ 有效语音 ${a.audio.active_speech_sec}s ｜ 停顿 ${a.audio.pause_count}次</div><div class="muted">✓ 录音与转写已保存；LLM 诊断尚未完成。</div>`;
+          renderTransferDiagBtn(uid, ex, out);
+          renderCompare();
+        });
+        // restore pending/success
+        if(STATE.retests[uid]){
+          const rt=STATE.retests[uid];
+          if(rt.diag&&rt.diag.parsed){
+            out.innerHTML=`ASR：<b>${esc(rt.text||rt.transcript)}</b> <audio controls src="/saved/${esc(rt.file)}"></audio>`;
+            renderRetestResult(uid, rt.diag.parsed, rt.diag.latency_sec);
+            renderTransferDiagBtn(uid, ex, out, true);
+          } else if(rt.file){
+            out.innerHTML=`ASR：<b>${esc(rt.text||rt.transcript)}</b> <audio controls src="/saved/${esc(rt.file)}"></audio><div class="warn">上次录音与转写已保存，但诊断未完成 —— 点击下方按钮仅重试诊断，无需重录。</div>`;
+            renderTransferDiagBtn(uid, ex, out, true);
+          }
+        }
+      }
+    });
+  });
+  renderCompare();
+}
+
+function renderUnitSummary(uid){
+  const sum=unitSummary(uid); const el=$('sum_'+uid);
+  if(el) el.innerHTML=`<b>本单元练习记录：</b>${sum.cnt} 次 · 目标结构命中 ${sum.hits} 次 · 序列 ${sum.seq||'—'}`;
+}
+
+function addReinforcement(unitEl, u, ex, uid, ekey){
+  const rid=`${uid}_${ekey}_reinforce_${Date.now()%100000}`;
+  const key=`${ekey}_reinforce`;
+  const card=document.createElement('div'); card.className='reinf';
+  const promptText=ex.prompt;
+  card.innerHTML=`<div><b>追加强化练习</b>（同类问题重复出现）：<span class="muted">${esc(promptText)}</span></div>
+    ${ex.target?`<div class="muted">目标句：<b>${esc(ex.target)}</b></div>`:''}
+    <button class="rec" id="rb_${rid}">再录一次（强化）</button><button id="rs_${rid}" disabled>停止并保存</button>
+    <span id="st_${rid}" class="muted">未开始</span><div id="out_${rid}" class="muted"></div>`;
+  unitEl.appendChild(card);
+  wireRecorder('rb_'+rid,'rs_'+rid,'st_'+rid, key, async (a,res,elapsed,reaction_ms)=>{
+    const r=checkRule(u.rule, a.text||'');
+    STATE.ex[`${rid}`]={file:res.saved, transcript:a.text||'', text:a.text||'', metrics:a.audio, elapsed:Math.round(elapsed*10)/10, reaction_ms, hit:r.hit, reinforce:true};
+    saveState();
+    const out=$('out_'+rid);
+    out.innerHTML=`ASR：<b>${esc(a.text||'')}</b> <audio controls src="/saved/${esc(res.saved)}"></audio>${fbHtml(r,u.rule,`<div>开口 ${a.audio.speech_onset_sec??'N/A'}s ｜ 时长 ${a.audio.dur}s ｜ 反应时 ${reaction_ms}ms</div>`)}`;
+    renderUnitSummary(uid); renderCompare();
+  });
+}
+
+function renderTransferDiagBtn(uid, ex, out, existing){
+  if($('dg_'+uid)) return;
+  const btn=document.createElement('button'); btn.id='dg_'+uid; btn.className='primary'; btn.textContent=existing?'重试诊断（真实 LLM，约20–45s）':'提交诊断（真实 LLM，约20–45s）';
+  out.appendChild(btn);
+  btn.onclick=async()=>{
+    if(diagInFlight){ return; }
+    const rt=STATE.retests[uid]; if(!rt||!(rt.text||rt.transcript)){ alert('没有转写，请先录音'); return; }
+    diagInFlight=true; btn.disabled=true;
+    const msg=document.createElement('div'); msg.className='muted'; msg.textContent='LLM 诊断处理中…（约 20–45 秒，请稍候）'; out.appendChild(msg);
+    const t0=Date.now(); const timer=setInterval(()=>{ msg.textContent=`LLM 诊断处理中…已等待 ${Math.round((Date.now()-t0)/1000)}s（约 20–45 秒）`; },1000);
+    try{
+      const d=await diagnose(ex.prompt, rt.text||rt.transcript, rt.metrics||{});
+      clearInterval(timer); msg.remove();
+      STATE.retests[uid].diag={parsed:d.parsed, latency_sec:d.latency_sec, usage:d.usage, truncated:d.truncated, attempts:d.attempts};
+      STATE.retests[uid].at=new Date().toISOString(); saveState();
+      renderRetestResult(uid, d.parsed, d.latency_sec);
+      renderCompare();
+      btn.textContent='重新诊断'; btn.disabled=false; diagInFlight=false;
+    }catch(e){
+      clearInterval(timer); msg.className='err'; msg.textContent='诊断失败：'+e.message+'（录音与转写已保留，可点击按钮仅重试诊断）';
+      btn.textContent='重试诊断（真实 LLM，约20–45s）'; btn.disabled=false; diagInFlight=false;
+    }
+  };
+}
+
+function renderRetestResult(uid, p, latency){
+  const u=unitById(uid); const lastKey=(u.exercises[u.exercises.length-1].key)||'independent_transfer';
+  const out=$('out_'+uid+'_'+lastKey); if(!out) return;
+  let box=document.getElementById('res_'+uid);
+  if(!box){ box=document.createElement('div'); box.id='res_'+uid; box.className='card'; out.appendChild(box); }
+  const up=p.one_upgrade;
+  box.innerHTML=`<div><b>复测诊断结果（真实 LLM，耗时 ${latency}s）</b></div>
+    <div>Goal：<b>${esc(p.goal&&p.goal.status)}</b> — ${esc(p.goal&&p.goal.reason)} ${p.goal&&p.goal.evidence?`<span class="muted">（证据：${esc(p.goal.evidence)}）</span>`:''}</div>
+    <div>问题/备注：${((p.chunkiness&&p.chunkiness.issues)||[]).map(i=>`[${esc(i.kind)}] ${esc(i.label)}`).join('；')||'无'}</div>
+    <div>ONE Upgrade：${up?`<b>${esc(upText(up))}</b>（${esc(up.why||'')}）`:'<b>No Upgrade</b>'}</div>
+    <div class="muted">${esc(p.feedback_zh||'')}</div>`;
+}
+
+function renderCompare(){
+  const hasAny=Object.keys(STATE.retests).length>0;
+  if(!hasAny){ $('compare').textContent='完成某套单元的独立迁移复测并诊断后，这里会显示对照。'; return; }
+  let rows=''; const unmastered=[];
+  SESS.unit_order.forEach(uid=>{
+    const u=unitById(uid); const pre=ansByUnit(uid); const rt=STATE.retests[uid]||{};
+    const preRule=checkRule(u.rule, pre.transcript);
+    const postText=rt.text||rt.transcript||''; const postRule=checkRule(u.rule, postText);
+    const sum=unitSummary(uid);
+    const latestKey = u.exercises[u.exercises.length-1].key || 'independent_transfer';
+    const preUp=pre.diagnosis.one_upgrade?upText(pre.diagnosis.one_upgrade):'No Upgrade';
+    const postDiag=rt.diag&&rt.diag.parsed;
+    const postUp=postDiag?(postDiag.one_upgrade?upText(postDiag.one_upgrade):'No Upgrade'):(rt.file?'待诊断':'—');
+    const blocked=!rt.file || !postDiag || !(postDiag.goal&&postDiag.goal.status==='pass');
+    if(blocked) unmastered.push(u.chunk);
+    rows+=`<tr><td><b>${esc(uid)}</b><br><span class="muted">练习 ${sum.cnt} 次·命中 ${sum.hits}</span></td>
+      <td>Goal ${esc(pre.diagnosis.goal.status)}<br>结构 ${preRule.hit?'✓':'—'}<br><span class="muted">${esc(preUp)}</span></td>
+      <td>${postDiag?`Goal ${esc(postDiag.goal.status)}<br>结构 ${postRule.hit?'✓':'—'}<br><span class="muted">${esc(postUp)}</span>`:(rt.file?'已录音待诊断':'—')}</td>
+      <td>${esc(pre.transcript)}<br><span class="muted">开口 ${pre.metrics.speech_onset_sec??'N/A'}s ｜ 反应时 N/A（历史未测）</span></td>
+      <td>${postText?esc(postText):'—'}<br><span class="muted">${rt.metrics?`开口 ${rt.metrics.speech_onset_sec??'N/A'}s ｜ 反应时 ${rt.reaction_ms!=null?rt.reaction_ms+'ms':'N/A'}`:''}</span></td></tr>`;
+  });
+  $('compare').innerHTML=`<table><tr><th>Unit / 练习</th><th>演示初测（合成演示）</th><th>独立复测（真实 LLM 诊断）</th><th>原始表达 + 开口时间</th><th>复测表达 + 开口时间</th></tr>${rows}</table>
+    <div class="muted">目标结构变化仅按规则统计（命中≠语义正确）；Goal 由 LLM 单独判定。未视为“长期掌握”——仅反映本次训练。</div>
+    <div style="margin-top:6px"><b>尚未掌握/待巩固的表达习惯：</b>${unmastered.length?unmastered.map(x=>`<div>· ${esc(x)}</div>`).join(''):'暂无（仅代表本轮复测）'}</div>`;
+}
+
+init();
+</script></body></html>

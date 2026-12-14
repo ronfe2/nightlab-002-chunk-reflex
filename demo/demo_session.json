@@ -1,0 +1,450 @@
+{
+ "session_id": "public-demo-v0.1.0",
+ "demo": true,
+ "note": "原创演示数据：答案文本与 macOS say 合成音频均为本项目演示用途，不是真实用户录音；诊断由本地 Qwen4-35B-A3B 对演示文本实际生成。",
+ "unit_order": [
+  "U2-agree-but-details",
+  "U3-reschedule-give-time",
+  "U1-interest-in"
+ ],
+ "answers": [
+  {
+   "id": "demo_u2",
+   "task": "告诉队友你同意他的想法，但需要再讨论细节。",
+   "audio": "/demo/audio/pre_u2.wav",
+   "transcript": "Your plan is good, but I want discuss more detail with you.",
+   "metrics": {
+    "dur": 3.65,
+    "speech_onset_sec": 0.0,
+    "active_speech_sec": 3.22,
+    "pause_count": 0
+   },
+   "diagnosis": {
+    "goal": {
+     "status": "pass",
+     "reason": "既明确同意了对方方案，又清楚提出还要再谈细节，听者能完整接收两层意图。",
+     "evidence": "Your plan is good, but I want discuss more detail with you."
+    },
+    "reflex": {
+     "self_report": null,
+     "note": "无自评；时间指标显示 3.65 秒完成、有效语音 3.22 秒、0 次停顿，在 10 秒限制内且无卡顿。"
+    },
+    "chunkiness": {
+     "issues": [
+      {
+       "quote": "I want discuss",
+       "kind": "true_issue",
+       "label": "动词不定式缺失 to",
+       "note": "want 后必须接 to do，这是高频固定搭配缺口，说出来会明显打断流利感。"
+      },
+      {
+       "quote": "more detail",
+       "kind": "true_issue",
+       "label": "可数名词单复数/搭配",
+       "note": "指具体待谈事项时惯用复数或定冠词：discuss the details / a few details；more detail 听起来像中式直译。"
+      }
+     ],
+     "natural_alternative_ok": true
+    },
+    "one_upgrade": {
+     "original": "I want discuss more detail with you.",
+     "replacement": "I'd like to go over a few details with you.",
+     "full_sentence": "Your plan is good, but I'd like to go over a few details with you.",
+     "why": "go over the details 是职场里“再过一遍细节”的现成块，一次替换同时修掉 to 缺失和单复数问题。"
+    },
+    "transfer": {
+     "direct_extraction": "把 \"Your plan is good, but I want discuss more detail with you.\" 用 go over a few details 重写一遍，10 秒内说出。",
+     "slot_or_context": "情境：你同意队长的排期，但想确认预算数字。用 \"I agree with ___, but I'd like to go over ___ with you.\" 填空并说出完整句。",
+     "independent_transfer": "会议上同事提出一个你基本认可但没看到数据的提案，用 go over / the numbers 这类块，10 秒内表达“同意方向 + 需要再核对细节”。"
+    },
+    "feedback_zh": "意图完成得很好：先肯定再提要求，3.65 秒零停顿，节奏很自然。要改的只有一处搭配——want 后面漏了 to，且 more detail 应说 the details 或 a few details。把 \"I'd like to go over a few details with you\" 当成一整块背下来，以后直接整块调用，不用再逐词组装。",
+    "latency_sec": 15.94,
+    "usage": {
+     "completion_tokens": 888,
+     "prompt_tokens": 640,
+     "total_tokens": 1528,
+     "prompt_tokens_details": {
+      "cached_tokens": 519
+     }
+    }
+   },
+   "unit": "U2-agree-but-details",
+   "review_note": ""
+  },
+  {
+   "id": "demo_u3",
+   "task": "为错过会议道歉，并提一个新的时间。",
+   "audio": "/demo/audio/pre_u3.wav",
+   "transcript": "Sorry I was not there. What time can we meet again?",
+   "metrics": {
+    "dur": 3.32,
+    "speech_onset_sec": 0.0,
+    "active_speech_sec": 2.96,
+    "pause_count": 0
+   },
+   "diagnosis": {
+    "goal": {
+     "status": "partial",
+     "reason": "道歉意图已达成，但任务要求的\"提出一个新时间\"未落实，只把定时间的球抛回给对方。",
+     "evidence": "Sorry I was not there. What time can we meet again?"
+    },
+    "reflex": {
+     "self_report": null,
+     "note": "无自评；时间指标显示 3.32 秒完成、有效语音 2.96 秒、0 次停顿，节奏流畅，远在 10 秒限制内。"
+    },
+    "chunkiness": {
+     "issues": [
+      {
+       "quote": "Sorry I was not there.",
+       "kind": "true_issue",
+       "label": "搭配/用词",
+       "note": "错过会议英语惯用 miss the meeting / couldn't make it；\"I was not there\" 更像陈述\"我不在场\"，听感偏生硬，但完全可懂。"
+      },
+      {
+       "quote": "What time can we meet again?",
+       "kind": "style_only",
+       "label": "句式选择",
+       "note": "语法与搭配都没问题，只是开放式提问不符合本次\"主动提时间\"的任务要求，属意图层面而非语言错误。"
+      }
+     ],
+     "natural_alternative_ok": true
+    },
+    "one_upgrade": {
+     "original": "What time can we meet again?",
+     "replacement": "Could we meet again Thursday at 10 instead?",
+     "full_sentence": "Sorry I missed the meeting — could we meet again Thursday at 10 instead?",
+     "why": "改约时主动给出一个具体时间，比开放式提问更能完成\"提出新时间\"的意图，也显得更有诚意、更省对方力气。"
+    },
+    "transfer": {
+     "direct_extraction": "把 \"Sorry I missed the meeting — could we meet again Thursday at 10 instead?\" 连说三遍，第三遍换成自己的真实空档时间。",
+     "slot_or_context": "套用框架 \"Sorry I ___ the meeting — could we ___ again on ___ at ___ instead?\"，分别用于：错过客户电话、错过小组周会、错过面试。",
+     "independent_transfer": "设想你临时要取消牙医预约：10 秒内开口道歉并主动给出两个备选时间（如周二上午或周四下午），不许反问对方\"你什么时候方便\"。"
+    },
+    "feedback_zh": "道歉这半句听者完全能懂，交际是通的，问题在于任务要求的\"提出新时间\"没做——你问了对方的时间，却没给。下次把\"Sorry I missed the meeting\"和一个具体时间打包成一句说出去，既省时间也显得有诚意。语速和停顿数据很漂亮，3.3 秒说完，节奏上没有可挑的。",
+    "latency_sec": 25.81,
+    "usage": {
+     "completion_tokens": 1443,
+     "prompt_tokens": 636,
+     "total_tokens": 2079,
+     "prompt_tokens_details": {
+      "cached_tokens": 519
+     }
+    }
+   },
+   "unit": "U3-reschedule-give-time",
+   "review_note": ""
+  },
+  {
+   "id": "demo_u1",
+   "task": "告诉面试官你对这份工作很感兴趣。",
+   "audio": "/demo/audio/pre_u1.wav",
+   "transcript": "I am very interest about this new product.",
+   "metrics": {
+    "dur": 2.53,
+    "speech_onset_sec": 0.0,
+    "active_speech_sec": 2.32,
+    "pause_count": 0
+   },
+   "diagnosis": {
+    "goal": {
+     "status": "partial",
+     "reason": "表达兴趣的意图传达到了，但对象说成\"new product\"而非这份工作，听者会误解你感兴趣的对象（也可能是ASR误听）。",
+     "evidence": "I am very interest about this new product."
+    },
+    "reflex": {
+     "self_report": null,
+     "note": "无自评；时间指标：总时长2.53秒、有效发声2.32秒、停顿0次，在10秒限制内且无犹豫停顿。"
+    },
+    "chunkiness": {
+     "issues": [
+      {
+       "quote": "very interest about",
+       "kind": "true_issue",
+       "label": "词形+介词搭配",
+       "note": "应为 interested in；interest 是名词/动词，形容词用 interested，固定搭配是 interested in。"
+      },
+      {
+       "quote": "this new product",
+       "kind": "asr_uncertain",
+       "label": "对象疑似误听",
+       "note": "任务要求说对这份工作感兴趣，若你确实说了 product 则属内容偏差，若说的是 position/job 则是转写错误。"
+      }
+     ],
+     "natural_alternative_ok": true
+    },
+    "one_upgrade": {
+     "original": "I am very interest about this new product.",
+     "replacement": "I'm very interested in this position.",
+     "full_sentence": "I'm very interested in this position, and I'd love to hear more about the team.",
+     "why": "把 interested in 这个高频固定搭配一次说对，可直接迁移到求职、申请、面试等各种表达兴趣的场合。"
+    },
+    "transfer": {
+     "direct_extraction": "跟读并默写三遍：I'm very interested in this position.（注意 interest→interested，about→in）",
+     "slot_or_context": "替换宾语造句：I'm really interested in ___（the marketing role / your team / this internship / working with customers）。",
+     "independent_transfer": "换一个场景（给教授发邮件申请实验室、或跟朋友推荐一份工作），用 interested in 说一句表达兴趣的话，10秒内说完。"
+    },
+    "feedback_zh": "意图基本传达到了，语速和流畅度也不错，2.5秒说完、没有停顿。唯一要修的是固定搭配：说 I'm very interested in this position，而不是 interest about。另外确认一下你刚才说的是 position 还是 product，面试里对象说错会让面试官困惑。",
+    "latency_sec": 19.93,
+    "usage": {
+     "completion_tokens": 1109,
+     "prompt_tokens": 629,
+     "total_tokens": 1738,
+     "prompt_tokens_details": {
+      "cached_tokens": 519
+     }
+    }
+   },
+   "unit": "U1-interest-in",
+   "review_note": ""
+  }
+ ],
+ "units": [
+  {
+   "id": "U2-agree-but-details",
+   "derived_from": {
+    "recording": "demo"
+   },
+   "chunk": "I agree with you, but let's talk through the details.",
+   "demo_text": "I agree with you, but let's talk through the details first.",
+   "demo_audio": "/demo/audio/u2_demo.wav",
+   "pragmatic_note": "agree 是不及物动词：agree with sb / agree on sth；中文「同意你的想法」不能说 agree your idea（要说 agree with your idea / I'm with you on that）。后半句用 let's + 动词短语收尾，避免把 details to discuss 和 details need to be discussed 混在一起。",
+   "exercises": [
+    {
+     "type": "imitation",
+     "key": "imitation",
+     "prompt": "听示范音频，模仿跟读 3 遍（重点：but let's talk through the details 一口气说完），然后录一遍。",
+     "show_answer": true,
+     "target": "I agree with you, but let's talk through the details first."
+    },
+    {
+     "type": "direct_extraction",
+     "key": "extraction_1",
+     "prompt": "用英语说：「我同意你，但我们得先讨论细节。」",
+     "show_answer": false,
+     "reference": "I agree with you, but let's talk through the details first."
+    },
+    {
+     "type": "direct_extraction",
+     "key": "extraction_2",
+     "prompt": "用英语说：「我同意你的方案，不过我们得先把细节谈清楚。」（想用 I agree with you 或 I'm with you on that 开头）",
+     "show_answer": false,
+     "reference": "I agree with you, but let's talk through the details first."
+    },
+    {
+     "type": "slot",
+     "key": "slot_1",
+     "prompt": "槽位替换：用 I agree with you, but let's ___ 依次填入并说出：① look at the budget ② sort out the timeline ③ figure out who does what（选一个你最不顺口的，说两遍）",
+     "show_answer": false,
+     "reference": "I agree with you, but let's sort out the timeline."
+    },
+    {
+     "type": "slot",
+     "key": "slot_2",
+     "prompt": "槽位替换（换同意语块）：用 I'm with you on that, but ... 说一句「我同意，但细节还需要再讨论」。",
+     "show_answer": false,
+     "reference": "I'm with you on that, but let's talk through the details."
+    },
+    {
+     "type": "variant",
+     "key": "variant_1",
+     "prompt": "变式 1：队友说想换供应商，你同意方向但想先看预算。用同一框架说一句。",
+     "show_answer": false,
+     "reference": "I agree with you, but let's look at the budget first."
+    },
+    {
+     "type": "variant",
+     "key": "variant_2",
+     "prompt": "变式 2：同事提议改上线时间，你同意但想把测试安排再谈清楚。",
+     "show_answer": false,
+     "reference": "I agree with you, but let's sort out the testing plan first."
+    },
+    {
+     "type": "interleaved",
+     "key": "interleaved",
+     "prompt": "交错提取（U2+U3 混合）：同事说「我们周五上线吧」。先用 U2 的语块说「同意但要先讨论细节」，再用 U3 的语块把时间改到下周一。",
+     "show_answer": false,
+     "reference": "I agree with you, but let's talk through the details first. Could we move it to next Monday?"
+    },
+    {
+     "type": "independent_transfer",
+     "key": "independent_transfer",
+     "prompt": "独立迁移（不展示答案，不限定语块）：朋友建议周末去露营，你觉得可以，但想先确认天气和装备。10 秒内自然回应。",
+     "show_answer": false,
+     "no_chunk_required": true
+    }
+   ],
+   "rule": {
+    "name": "agree-with + but 收尾",
+    "primary_regex": "agree\\s+with|i'?m\\s+with\\s+you|with\\s+you\\s+on\\s+(that|this)",
+    "extension_regex": "let'?s\\b|talk\\s+through|sort\\s+out|iron\\s+out|figure\\s+out|discuss|details|budget|plan|timeline|testing",
+    "display": "agree with / I'm with you on that ... but let's ...",
+    "semantic_note": "结构命中有助流利，但语义是否正确需看是否真的表达了“同意+保留/再讨论”；未命中可能是用了其他自然说法（如 That makes sense, but...），不算错误。"
+   }
+  },
+  {
+   "id": "U3-reschedule-give-time",
+   "derived_from": {
+    "recording": "demo"
+   },
+   "chunk": "Could we move it to ...? Would that work for you?",
+   "demo_text": "Sorry I missed the meeting. Could we move it to Thursday at three? Would that work for you?",
+   "demo_audio": "/demo/audio/u3_demo.wav",
+   "pragmatic_note": "中文习惯说「你能定个新时间吗？」，但英语里改期场景更自然的是自己先给出时间 + 征询（Would that work for you?），既主动又礼貌；can you propose a new time? 语法没错，但把任务推回给对方、也偏正式书面。",
+   "exercises": [
+    {
+     "type": "imitation",
+     "key": "imitation",
+     "prompt": "听示范音频，模仿跟读 3 遍（重点：move it to 连读，Would that work for you? 用升调），然后录一遍。",
+     "show_answer": true,
+     "target": "Sorry I missed the meeting. Could we move it to Thursday at three? Would that work for you?"
+    },
+    {
+     "type": "direct_extraction",
+     "key": "extraction_1",
+     "prompt": "用英语说：「抱歉我错过了会议，能改到周四三点吗？」",
+     "show_answer": false,
+     "reference": "Sorry I missed the meeting. Could we move it to Thursday at three?"
+    },
+    {
+     "type": "direct_extraction",
+     "key": "extraction_2",
+     "prompt": "用英语说：「不好意思，我赶不上原来的时间了，能改到明天上午十点吗？」",
+     "show_answer": false,
+     "reference": "I'm afraid I can't make it. Could we move it to tomorrow at ten?"
+    },
+    {
+     "type": "slot",
+     "key": "slot_1",
+     "prompt": "槽位替换：用 Could we move it to ___? 分别换时间说三句：①明天上午十点 ②下周一 ③周五下午三点",
+     "show_answer": false,
+     "reference": "Could we move it to Friday at three?"
+    },
+    {
+     "type": "slot",
+     "key": "slot_2",
+     "prompt": "征询确认：把时间定为周四三点，用 Would that work for you? / Does that suit you? 向对方确认一次。",
+     "show_answer": false,
+     "reference": "Thursday at three — would that work for you?"
+    },
+    {
+     "type": "variant",
+     "key": "variant_1",
+     "prompt": "变式 1：你错过了和客户的电话会，改到明天上午十点。用同一句框说。",
+     "show_answer": false,
+     "reference": "Sorry I missed the call. Could we move it to tomorrow at ten?"
+    },
+    {
+     "type": "variant",
+     "key": "variant_2",
+     "prompt": "变式 2：牙医预约赶不上，想改到下周六下午。",
+     "show_answer": false,
+     "reference": "I'm afraid I can't make it. Could we move it to next Saturday afternoon?"
+    },
+    {
+     "type": "interleaved",
+     "key": "interleaved",
+     "prompt": "交错提取：先为迟到/错过道歉（不要求改期）；再主动给出一个新的会议时间，并确认对方是否方便。",
+     "show_answer": false,
+     "reference": "Sorry I missed the meeting. Could we move it to Thursday at three? Would that work for you?"
+    },
+    {
+     "type": "independent_transfer",
+     "key": "independent_transfer",
+     "prompt": "独立迁移（不展示答案，不限定语块）：你要向客户解释项目交付要推迟三天，并主动提出一个新的交付日期。10 秒内说 1–2 句。",
+     "show_answer": false,
+     "no_chunk_required": true
+    }
+   ],
+   "rule": {
+    "name": "主动给出时间 + 征询确认",
+    "primary_regex": "(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next\\s+\\w+|the\\s+day\\s+after|end\\s+of\\s+the\\s+week|\\d{1,2}\\s*(am|pm|o'?clock)|(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s*(am|pm|o'?clock)?)",
+    "extension_regex": "work\\s+for\\s+you|does\\s+that\\s+work|would\\s+that\\s+work|suit\\s+you|is\\s+that\\s+(ok|okay)|how\\s+about|what\\s+do\\s+you\\s+think|does\\s+\\w+\\s+work",
+    "display": "具体新时间 + Would that work for you?（不机械要求 Could we move it to）",
+    "semantic_note": "U3 重点看交际目标：是否主动给出具体备选时间，并确认对方是否方便（Does that work / Would that work for you / How about...）。句式不唯一，同义说法都算命中。",
+    "require_both": true
+   }
+  },
+  {
+   "id": "U1-interest-in",
+   "derived_from": {
+    "recording": "demo"
+   },
+   "chunk": "I'm really interested in ... (because ...)",
+   "demo_text": "I'm really interested in this role, because it's exactly what I want to do.",
+   "demo_audio": "/demo/audio/u1_demo.wav",
+   "pragmatic_note": "中文「我对…感兴趣」很容易逐词拼成 express my interest about / feeling interested about；英语固定搭配是 be interested in + 名词/动名词，interested 后绝不接 about。先抛语块再补 because 理由，能同时减少停顿。",
+   "exercises": [
+    {
+     "type": "imitation",
+     "key": "imitation",
+     "prompt": "听示范音频，模仿跟读 3 遍（重点：interested in 连读），然后录一遍。",
+     "show_answer": true,
+     "target": "I'm really interested in this role, because it's exactly what I want to do."
+    },
+    {
+     "type": "direct_extraction",
+     "key": "extraction_1",
+     "prompt": "用英语说：「我对这个岗位很感兴趣。」（6 秒内，尽量一整句）",
+     "show_answer": false,
+     "reference": "I'm really interested in this role."
+    },
+    {
+     "type": "direct_extraction",
+     "key": "extraction_2",
+     "prompt": "用英语说：「我对你们的新产品很感兴趣。」",
+     "show_answer": false,
+     "reference": "I'm really interested in your new product."
+    },
+    {
+     "type": "slot",
+     "key": "slot_1",
+     "prompt": "槽位替换：I'm really interested in ___ 分别说：① this role ② your new product line ③ working with your team",
+     "show_answer": false,
+     "reference": "I'm really interested in working with your team."
+    },
+    {
+     "type": "slot",
+     "key": "slot_2",
+     "prompt": "用 be interested in + 动名词 说一句：「我对学习 AI 很感兴趣。」",
+     "show_answer": false,
+     "reference": "I'm really interested in learning AI."
+    },
+    {
+     "type": "variant",
+     "key": "variant_1",
+     "prompt": "变式 1：面试官问 \"Why do you want to work here?\" 10 秒内回答：表达对这份工作的兴趣 + 一个理由。",
+     "show_answer": false,
+     "reference": "I'm really interested in this role because I'd love to work with your team."
+    },
+    {
+     "type": "variant",
+     "key": "variant_2",
+     "prompt": "变式 2：朋友问你为什么在学西班牙语，用同一语块回答一句。",
+     "show_answer": false,
+     "reference": "I'm really interested in Spanish culture, so I'm learning it."
+    },
+    {
+     "type": "interleaved",
+     "key": "interleaved",
+     "prompt": "交错提取（U1+U2 混合）：朋友问你对一份新工作怎么看——先表达兴趣+一个理由，再补一句「但我得先看看细节」（可借用 U2 的 but 收尾）。",
+     "show_answer": false,
+     "reference": "I'm really interested in this job because the role sounds great, but let's talk through the details first."
+    },
+    {
+     "type": "independent_transfer",
+     "key": "independent_transfer",
+     "prompt": "独立迁移（不展示答案，不限定语块）：你在书店看到一本关于人工智能的书，店员问你要不要看看。你随口表达对这本书的兴趣并说明原因。10 秒内开口，用你觉得自然的任何说法。",
+     "show_answer": false,
+     "no_chunk_required": true
+    }
+   ],
+   "rule": {
+    "name": "be interested in",
+    "primary_regex": "interested\\s+in|fascinated\\s+by|keen\\s+on|really\\s+into\\b|love\\s+to\\s+learn\\s+more\\s+about",
+    "extension_regex": "because|since|so\\s+i|it'?s\\s+(about|exactly|the\\s+kind)|i'?ve\\s+been\\s+(wanting|meaning)",
+    "display": "I'm (really) interested in ... (because ...)",
+    "semantic_note": "结构命中只看是否用了 interested in 等表达框架；语义是否正确（真的表达对某事物的兴趣+理由）另看是否自然，不因未命中判错。"
+   }
+  }
+ ]
+}

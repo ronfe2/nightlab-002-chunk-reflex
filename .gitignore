@@ -1,0 +1,16 @@
+# local runtime & private data — never commit
+.venv/
+venv/
+__pycache__/
+*.pyc
+data/
+recordings/
+models/
+*.gguf
+*.safetensors
+.env
+.DS_Store
+*.aiff
+# ignore audio recorded at runtime, keep only demo audio
+*.wav
+!demo/audio/*.wav
