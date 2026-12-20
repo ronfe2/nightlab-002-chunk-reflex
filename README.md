@@ -112,3 +112,19 @@ NightLab NL-002 was built in about 3 hours across five phases: P0 environment & 
 ## License
 
 Code and demo materials: MIT (see `LICENSE`). Third-party dependencies and design acknowledgements: `THIRD_PARTY_NOTICES.md`.
+
+<!-- nightlab:begin -->
+
+---
+
+![夜航 NightLab](assets/NightLab-banner.png)
+
+**NightLab is the part of my weekend I save for curiosity.**
+
+I pick a question I keep coming back to and spend a few evening hours building something with AI that I can try for myself. I run it on my own computer whenever I can. At the end of the weekend, I share what I made, what went wrong, and what I still haven’t figured out.
+
+I follow my curiosity from one project to the next. If you’re curious too, welcome aboard.
+
+[001 · PlayerScope](https://github.com/ronfe2/nightlab-001-playerscope) · [002 · Chunk Reflex](https://github.com/ronfe2/nightlab-002-chunk-reflex) · [003 · MoodFM](https://github.com/ronfe2/nightlab-003-moodfm)
+
+<!-- nightlab:end -->
